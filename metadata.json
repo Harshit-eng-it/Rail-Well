@@ -1,0 +1,6 @@
+{
+  "name": "Rail - Well",
+  "description": "AI-Powered Railway Block Planning System for Indian Railways with high-contrast light theme, scheduled corridor cards, AI-recommended blocks, and live conflict alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

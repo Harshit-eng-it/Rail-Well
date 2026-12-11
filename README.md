@@ -1,154 +1,71 @@
-# 🚆 Rail-Well — AI Block Planner
+# 🚆 Rail-Well — AI Block Planning & De-Confliction Engine
 
-**AI-powered maintenance possession block planning for Indian Railways.**
-Built for Smart India Hackathon — Problem Statement **SIH26027**: *AI-Powered Automatic Block Planning to Maximize Asset Availability for Train Operations on Indian Railways.*
-
-> Safe • Explainable • Rolling-Horizon
+Decision-support web application for coordinating railway track maintenance possession blocks without conflicting with scheduled train movements. Built with **React + TypeScript + Tailwind CSS** and a **Python + FastAPI + NetworkX** backend.
 
 ---
 
-## The Problem
-
-Indian Railways regularly needs **possession blocks** — time windows where a section of track is shut down for maintenance (track work, overhead wire/OHE work, signalling, bridge work). These blocks must never conflict with scheduled train movements. Today this cross-checking is largely manual, which is slow and error-prone at the scale of a real railway division.
-
-## The Solution
-
-Rail-Well is a decision-support system for section controllers that:
-
-- Models the rail network as a **graph** (stations + track segments, with wear and speed attributes)
-- Detects conflicts between block requests and live train schedules in real time
-- **Autonomously self-heals** unresolved conflicts by computing an alternate route or timing shift (via NetworkX shortest-path) before a human has to step in
-- Uses an **AI optimizer (Gemini)** to recommend the safest possession window, with plain-English reasoning — not a black box
-- Keeps a full audit trail, and generates official **Track Possession Order PDFs** for approved blocks
-- Tracks impact against **UN SDG 9, 11, and 13** (infrastructure, sustainable operations, and emissions avoided)
-
-## Features
-
-| Feature | Description |
-|---|---|
-| 🗺️ Live Network Map | Canvas-based visualization of trains moving across the corridor |
-| 🔥 Traffic Density Heatmap | D3-powered view of congested corridor/time slots |
-| ⚠️ Conflict Feed | Real-time alerts (Critical / Warning / Moderate) for block–train clashes |
-| 🩹 Autonomic Self-Healing | Auto-detects and resolves conflicts using graph-based rerouting |
-| 🤖 AI Block Optimization | Gemini-generated recommended windows with explainable reasoning |
-| 📊 Gantt & String Chart | Recharts Gantt view + a classic Indian Railways "train graph" diagram |
-| 📄 Possession Order PDF | One-click generation of signed, letterhead-style possession orders |
-| 📈 SDG Impact Metrics | Live tracking of delay hours saved and CO₂ avoided |
-| 🗺️ Production Roadmap | In-app proposal view mapping the current prototype to a target enterprise architecture |
-
-## Tech Stack
-
-**Frontend:** React 19 · TypeScript · Tailwind CSS · Vite · D3 · Recharts · jsPDF
-**Backend:** Python · FastAPI · NetworkX · Google Gemini SDK (`@google/genai`)
-
-## Architecture
-
-```
-React + TS frontend  ──fetch /api/*──►  FastAPI backend
-                                            │
-                              ┌─────────────┼──────────────┐
-                              ▼                             ▼
-                       NetworkX graph                  Gemini AI
-                  (stations, tracks,               (block window
-                   shortest-path routing)            optimization)
-                              │                             │
-                              └─────────────┬───────────────┘
-                                            ▼
-                      In-memory state: schedule cards, conflicts,
-                          audit logs, SDG metrics
-                 (background loop refreshes this every 5s to
-                        simulate live telemetry)
-```
-
-## Getting Started
+## Local Setup & Run Commands
 
 ### Prerequisites
+- **Node.js** v18+
+- **Python** 3.10+
+- Optional: `GEMINI_API_KEY` in `.env` (falls back deterministically to heuristic optimization when absent)
 
-- Node.js (v18+)
-- Python 3.10+
-- A Gemini API key ([Google AI Studio](https://aistudio.google.com/)) — optional; the app falls back to heuristic optimization without one
-
-### Installation
-
+### Install & Run
 ```bash
-# Clone the repo
-git clone <your-repo-url>
-cd rail-well
-
-# Install frontend dependencies
+# 1. Install frontend dependencies
 npm install
 
-# Install backend dependencies
-pip install fastapi uvicorn networkx google-genai pydantic python-multipart
-```
+# 2. Install Python backend dependencies
+pip install fastapi uvicorn networkx google-genai pydantic
 
-### Configuration
-
-Copy `.env.example` to `.env` and set your Gemini API key:
-
-```bash
+# 3. Optional environment configuration
 cp .env.example .env
-```
 
-```
-GEMINI_API_KEY="your-gemini-api-key"
-```
-
-### Running locally
-
-```bash
+# 4. Start both FastAPI (port 8000) and Vite dev server (port 3000)
 npm run dev
 ```
 
-This starts both the FastAPI backend and the Vite dev server together. The app will be available at `http://localhost:3000`.
-
-To run the backend alone:
-
+Open `http://localhost:3000` in your browser. To run the backend standalone:
 ```bash
 python3 server.py 8000
 ```
 
-## Project Structure
+---
 
-```
-├── server.py              # FastAPI backend: NetworkX graph, conflict engine, Gemini integration
-├── src/
-│   ├── App.tsx             # Main app shell and state management
-│   ├── types.ts            # Shared TypeScript types
-│   ├── components/         # Dashboard, network map, Gantt/String charts, conflict feed, etc.
-│   └── data/                # Seed data: divisions, stations, mock schedules
-├── index.html
-├── vite.config.ts
-└── package.json
-```
+## Running the Golden Demo (`demo_scenario.json`)
 
-## Impact
+The repository includes a deterministic benchmark fixture (`demo_scenario.json`) wired to `POST /api/load-demo` and the **Load Golden Demo** button in the top header bar.
 
-- **Social:** smoother coordination between train operations and maintenance teams
-- **Economic:** better utilization of scarce line blocks, crews, and maintenance windows
-- **Environmental:** reduced avoidable idling and fragmented maintenance work, tracked via CO₂-avoided metrics
+### What the Golden Demo Seeds
+- **6 Sequential Block Sections (`SEC-01` → `SEC-06`):** Includes a single-line bridge bottleneck (`SEC-04`, DER–KRJ, 45 km/h restriction) and a 60 km/h TSR zone (`SEC-03`).
+- **4 Trains:** `12302` Howrah Rajdhani (Express), `12004` Swarna Shatabdi (Express), `14164` Sangam (Passenger), and `BOXN-408` DFC Coal (Freight).
+- **2 Maintenance Blocks:** `BLK-DEMO-01` (`SEC-04`, 10:15–11:45 IST) and `BLK-DEMO-02` (`SEC-03`, 11:30–13:00 IST).
+- **3 Deliberate Conflicts:**
+  1. **Direct Overlap (`CONF-DEMO-01`):** `BLK-DEMO-01` closes `SEC-04` directly across Rajdhani `#12302`.
+  2. **Headway Violation (`CONF-DEMO-02`):** `BLK-DEMO-02` starts 8 mins prior to Passenger `#14164` exit inside `SEC-03` TSR (below 15-min safe headway).
+  3. **Cascading Delay (`CONF-DEMO-03`):** Shifting `BLK-DEMO-01` past Express trains pushes it into Freight `#BOXN-408`, cascading onto `SEC-05`.
 
-## Production Roadmap
+### Step-by-Step Demo Walkthrough
+1. Click **Load Golden Demo** in the top header (`POST /api/load-demo`).
+2. Inspect the **Before vs. After KPI Summary Bar** showing baseline **3 Conflicts**, **74 mins Total Train Delay**, and **50% Maintenance Window Preserved**.
+3. Scroll to **Live Feed & Conflict Alerts** (or click **Launch Conflict Intervention Pop Screen**) to review each conflict's `conflict_type`, `involved_entities`, `overlap_minutes`, `plain_english_reason`, and `recommended_fix`.
+4. Click **Apply Fix** on individual conflicts or **Apply All Recommended Fixes** in the KPI bar to watch metrics transition to **0 Conflicts**, **12 mins Delay**, and **100% Maintenance Window Preserved**.
 
-The dashboard includes a **Production Roadmap** tab (marked as a proposal document, not a shipped feature) that lays out how this prototype maps to a full enterprise deployment:
+---
 
-| Engineering Pillar | Sandbox Prototype (Current) | Target Production Environment |
-|---|---|---|
-| Data Persistence | In-memory application state | PostgreSQL relational cluster with replication and historical time-series tracking |
-| Routing & Networks | Python NetworkX graph topology (Dijkstra-based) | Dynamic GIS network integration with live signal block coordinates |
-| Optimization Engine | Rule-based conflict mitigation + Gemini-prompted recommendations | Google OR-Tools CP-SAT / MILP solver for global optimal scheduling |
-| Deployment & Scaling | Vite + React single-bundle client | Dockerized microservices (Kubernetes), autoscaling, multi-division APIs |
+## Core Scheduling Assumptions
 
-**DARC pipeline** (target production flow): Data Feed, Asset Registries, Resources Pool, and Constraints Desk feed into a Predictive Modeling layer → an Optimization Core (CP-SAT) → a Safety & Rules Validator → the real-time Operational Planner Dashboard.
+- **Single-Line Bottleneck Mutual Exclusion:** Sections marked `is_single_line_bottleneck` (`SEC-04`) cannot host a train transit and a possession block concurrently.
+- **Minimum Safe Headway:** A **15-minute** clearance margin is enforced between train exit/entry and block start/end, tightened around Temporary Speed Restriction (TSR) zones.
+- **Priority Hierarchy:** Express (`Priority 1`) > Passenger (`Priority 2`) > Freight (`Priority 3`); freight rakes can be held in adjacent loop lines (`KRJ Loop Line 2`) to preserve full maintenance duration.
+- **Human-in-the-Loop Safety:** All optimizer suggestions are decision-support only and require controller approval before COA dispatch lock.
 
-**Pilot rollout path:** Simulate (historical + synthetic data) → Pilot Deployment (single busy trunk corridor) → Scale Zone-wide (full API-driven multi-division rollout).
+---
 
-> **Safety principle:** Optimizer suggestions are never allowed to violate encoded safety/possession rules. Infeasible runs automatically fall back to a rule-based feasible plan. The system remains decision-support only — human approval is always required before execution.
+## Production Scalability Next Steps
 
-## Disclaimer
-
-This is a hackathon prototype. Data is currently simulated/seeded and not connected to a live Control Office Application (COA) or signalling system. It is designed as a decision-support layer to sit around existing railway planning workflows, not to replace human sign-off — every recommendation still requires human approval before execution.
-
-## Team
-
-Built by **Team Delta** for Smart India Hackathon 2026.
+1. **Persistent Storage:** Replace in-memory Python state with a **PostgreSQL + TimescaleDB** cluster for multi-division locking and audit retention.
+2. **Exact Mathematical Solver:** Upgrade heuristic / Gemini-assisted slot search to **Google OR-Tools (CP-SAT / MILP)** over full DARC inputs (Data, Assets, Resources, Constraints).
+3. **Live Signaling & COA Integration:** Connect section occupancy and TSR telemetry via authenticated divisional REST/WebSocket feeds.
+4. **Containerized Deployment:** Package FastAPI solver microservices and React frontend in Docker/Kubernetes with horizontal autoscaling per railway zone.

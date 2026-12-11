@@ -164,13 +164,13 @@ export const TrainConflictInterventionModal: React.FC<TrainConflictInterventionM
                 </div>
 
                 <p className="text-xs text-rose-900 dark:text-rose-200 font-medium leading-relaxed">
-                  {currentConflict.description}
+                  {currentConflict.plain_english_reason || currentConflict.description}
                 </p>
 
                 {/* Train Clash Visual Diagram */}
                 <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-rose-200/80 dark:border-rose-900/80 grid grid-cols-1 sm:grid-cols-3 items-center gap-3 text-center">
                   <div className="p-2 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <div className="text-[10px] text-slate-400 uppercase font-bold">Passenger Service</div>
+                    <div className="text-[10px] text-slate-400 uppercase font-bold">Rail Service</div>
                     <div className="text-xs font-bold text-slate-800 dark:text-slate-100 font-mono mt-0.5">
                       {currentConflict.trainName} (#{currentConflict.trainNumber})
                     </div>
@@ -179,18 +179,26 @@ export const TrainConflictInterventionModal: React.FC<TrainConflictInterventionM
 
                   <div className="flex flex-col items-center justify-center">
                     <div className="text-[10px] font-mono font-bold text-rose-600 bg-rose-100 dark:bg-rose-950 px-2 py-0.5 rounded-full border border-rose-300 dark:border-rose-800 animate-pulse">
-                      Headway Violation
+                      {currentConflict.conflict_type || 'Headway Violation'}
                     </div>
                     <div className="text-base my-0.5">⚡ VS ⚡</div>
-                    <div className="text-[10px] text-slate-400">Shared Line Segment</div>
+                    <div className="text-[10px] text-slate-400 font-mono">
+                      {typeof currentConflict.overlap_minutes === 'number'
+                        ? `${currentConflict.overlap_minutes}m overlap`
+                        : 'Shared Line Segment'}
+                    </div>
                   </div>
 
                   <div className="p-2 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
                     <div className="text-[10px] text-slate-400 uppercase font-bold">Track Possession</div>
                     <div className="text-xs font-bold text-slate-800 dark:text-slate-100 font-mono mt-0.5">
-                      Block ID: {currentConflict.blockId}
+                      Block ID: {currentConflict.block_id || currentConflict.blockId}
                     </div>
-                    <div className="text-[10px] text-amber-600 font-mono">Status: Awaiting Dispatch Clear</div>
+                    <div className="text-[10px] text-amber-600 font-mono">
+                      {typeof currentConflict.delay_impact_minutes === 'number'
+                        ? `Delay Risk: +${currentConflict.delay_impact_minutes} mins`
+                        : 'Status: Awaiting Dispatch Clear'}
+                    </div>
                   </div>
                 </div>
 
@@ -199,10 +207,10 @@ export const TrainConflictInterventionModal: React.FC<TrainConflictInterventionM
                   <Zap className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <div className="text-xs">
                     <span className="font-bold text-emerald-900 dark:text-emerald-300 block">
-                      AI Automated Mitigation Proposal:
+                      Recommended Resolution:
                     </span>
                     <span className="text-emerald-800 dark:text-emerald-400">
-                      {currentConflict.suggestedMitigation}
+                      {currentConflict.recommended_fix || currentConflict.suggestedMitigation}
                     </span>
                   </div>
                 </div>

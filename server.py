@@ -15,6 +15,8 @@ import os
 import sys
 import uuid
 import math
+import json
+import random
 import logging
 from datetime import datetime
 from typing import List, Dict, Any, Optional
@@ -142,6 +144,9 @@ class RailWellState:
         self.sdg_9_speed_capacity = 125.0 # km/h
         self.sdg_11_delay_hours_saved = 48.5 # Simulated delay hours saved
         self.sdg_13_co2_kg_saved = 2450.0 # Simulated KG CO2 emissions saved
+
+        self.demo_active = False
+        self.demo_baseline_kpis = None
 
         self.load_initial_data()
 
@@ -309,16 +314,34 @@ class RailWellState:
                 })
 
                 # 3. Conflicts
+                conflict_type = "Direct Overlap" if i % 3 == 0 else "Headway Violation" if i % 3 == 1 else "Cascading Delay"
+                overlap_mins = 24 if i % 3 == 0 else 9 if i % 3 == 1 else 16
+                delay_impact = 32 if i % 3 == 0 else 14 if i % 3 == 1 else 21
+                reason_text = (
+                    f"{work_cat} block BLK-{idx_str} on {track_id} ({start_time_str}-{end_time_str}) directly overlaps {train[1]} (#{train[0]})."
+                    if conflict_type == "Direct Overlap"
+                    else f"Block BLK-{idx_str} leaves only {overlap_mins} mins margin before {train[1]} (#{train[0]}), below the 15-min safe headway."
+                    if conflict_type == "Headway Violation"
+                    else f"Shifting BLK-{idx_str} creates a downstream {overlap_mins}-min cascading clash with {train[1]} (#{train[0]}) on {section_name}."
+                )
+                fix_text = f"Shift BLK-{idx_str} to {end_time_str} or route Train #{train[0]} via chord detour."
                 self.conflicts[div].append({
                     "id": f"CONF-{idx_str}",
                     "severity": "CRITICAL" if i % 3 == 0 else "WARNING" if i % 3 == 1 else "MODERATE",
+                    "conflict_type": conflict_type,
                     "trainNumber": train[0],
                     "trainName": train[1],
                     "blockId": f"BLK-{idx_str}",
+                    "block_id": f"BLK-{idx_str}",
+                    "involved_entities": [f"BLK-{idx_str}", f"Train #{train[0]} ({train[1]})", section_name],
                     "location": f"{st1[0]} - {st2[0]} Section (Km {15 + i * 15})",
                     "timeWindow": f"{start_time_str} - {end_time_str} IST",
-                    "description": f"{work_cat} window collides directly with {train[1]} schedule. High delay predicted.",
-                    "suggestedMitigation": f"Reschedule {work_cat} to {end_time_str} or route train via chord detour.",
+                    "overlap_minutes": overlap_mins,
+                    "plain_english_reason": reason_text,
+                    "recommended_fix": fix_text,
+                    "delay_impact_minutes": delay_impact,
+                    "description": reason_text,
+                    "suggestedMitigation": fix_text,
                     "resolved": i % 3 == 2
                 })
 
@@ -349,9 +372,120 @@ class RailWellState:
             }
         ]
 
+    def compute_kpi_summary(self, division_id: str = "DLI") -> Dict[str, Any]:
+        """Compute Before vs. After KPI summary for active conflicts and maintenance blocks."""
+        confs = self.conflicts.get(division_id, [])
+        blocks = self.maintenance_blocks.get(division_id, [])
+        total_blocks = max(1, len(blocks))
+
+        if self.demo_active and division_id == "DLI" and self.demo_baseline_kpis:
+            before_kpis = dict(self.demo_baseline_kpis.get("before", {}))
+            unresolved = [c for c in confs if not c.get("resolved", False)]
+            resolved_count = len(confs) - len(unresolved)
+            if len(unresolved) == 0:
+                after_kpis = dict(self.demo_baseline_kpis.get("after", {}))
+            else:
+                remaining_delay = sum(int(c.get("delay_impact_minutes", 15)) for c in unresolved)
+                mitigated_residual = resolved_count * 4
+                preserved_pct = min(100, round(50 + (resolved_count / max(1, len(confs))) * 50))
+                after_kpis = {
+                    "total_conflicts": len(unresolved),
+                    "total_train_delay_mins": remaining_delay + mitigated_residual,
+                    "maintenance_window_preserved_pct": preserved_pct,
+                }
+            return {"before": before_kpis, "after": after_kpis, "is_demo": True}
+
+        unresolved = [c for c in confs if not c.get("resolved", False)]
+        before_delay = sum(int(c.get("delay_impact_minutes", 20)) for c in confs)
+        after_delay = sum(int(c.get("delay_impact_minutes", 20)) for c in unresolved) + (len(confs) - len(unresolved)) * 3
+        blocked_or_conflicted = len({c.get("block_id") or c.get("blockId") for c in confs if not c.get("resolved", False)})
+        before_preserved = max(35, round(((total_blocks - len({c.get("block_id") or c.get("blockId") for c in confs})) / total_blocks) * 100))
+        after_preserved = min(100, round(((total_blocks - blocked_or_conflicted) / total_blocks) * 100))
+        return {
+            "before": {
+                "total_conflicts": len(confs),
+                "total_train_delay_mins": before_delay,
+                "maintenance_window_preserved_pct": before_preserved,
+            },
+            "after": {
+                "total_conflicts": len(unresolved),
+                "total_train_delay_mins": after_delay,
+                "maintenance_window_preserved_pct": after_preserved,
+            },
+            "is_demo": False,
+        }
+
+    def load_golden_demo(self) -> Dict[str, Any]:
+        """Load deterministic Golden Demo scenario from demo_scenario.json into DLI division."""
+        demo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo_scenario.json")
+        if not os.path.exists(demo_path):
+            raise FileNotFoundError(f"demo_scenario.json not found at {demo_path}")
+
+        with open(demo_path, "r", encoding="utf-8") as f:
+            scenario = json.load(f)
+
+        div_id = scenario.get("division_id", "DLI")
+        self.demo_active = True
+        self.demo_baseline_kpis = scenario.get("kpis", None)
+
+        self.maintenance_blocks[div_id] = [dict(b) for b in scenario.get("maintenance_blocks", [])]
+        self.schedule_cards[div_id] = [dict(c) for c in scenario.get("schedule_cards", [])]
+        self.conflicts[div_id] = [dict(cf) for cf in scenario.get("seeded_conflicts", [])]
+
+        self.notifications[div_id] = [
+            {
+                "id": "NOTIF-DEMO-01",
+                "type": "ALERT",
+                "title": "Golden Demo Loaded: 3 Conflicts Seeded (SEC-01 to SEC-06)",
+                "timestamp": "10:15 IST",
+                "description": "Direct Overlap on SEC-04 bottleneck (#12302 Rajdhani), Headway Violation on SEC-03 TSR (#14164), and Cascading Delay (#BOXN-408).",
+                "section": "DER - KRJ (SEC-04)",
+                "trainNumber": "12302",
+                "actionable": True,
+                "resolved": False,
+            },
+            {
+                "id": "NOTIF-DEMO-02",
+                "type": "WARNING",
+                "title": "TSR 60 km/h Headway Advisory on SEC-03",
+                "timestamp": "11:30 IST",
+                "description": "BLK-DEMO-02 starts 8 mins prior to Sangam Passenger #14164 clearance (minimum required: 15 mins).",
+                "section": "GZB - DER (SEC-03)",
+                "trainNumber": "14164",
+                "actionable": True,
+                "resolved": False,
+            },
+        ]
+
+        self.audit_logs.insert(0, {
+            "id": f"LOG-DEMO-{uuid.uuid4().hex[:6].upper()}",
+            "timestamp": datetime.now().strftime("%H:%M:%S"),
+            "actionType": "COA_SYNC",
+            "description": f"Loaded Golden Demo ({scenario.get('scenario_id', 'GOLDEN-DEMO-V1')}): 6 sections, 4 trains, 2 blocks, 3 seeded conflicts.",
+            "user": "Chief Controller (Golden Demo)",
+            "section": "SEC-01 to SEC-06",
+        })
+
+        return {
+            "success": True,
+            "scenario": scenario,
+            "division_id": div_id,
+            "scheduleCards": self.schedule_cards[div_id],
+            "maintenanceBlocks": self.maintenance_blocks[div_id],
+            "conflicts": self.conflicts[div_id],
+            "notifications": self.notifications[div_id],
+            "auditLogs": self.audit_logs,
+            "kpiSummary": self.compute_kpi_summary(div_id),
+            "sdgMetrics": {
+                "wear_index": round(self.sdg_9_wear_index, 3),
+                "speed_capacity": self.sdg_9_speed_capacity,
+                "delay_hours_saved": round(self.sdg_11_delay_hours_saved, 1),
+                "co2_kg_saved": round(self.sdg_13_co2_kg_saved, 1),
+            },
+        }
+
     async def start_simulation_loop(self):
         """Asynchronous simulator loop to shuffle, update, and fluctuate parameters to make the data look live and extremely realistic."""
-        import random
         import asyncio
         logger.info("Rail-Well simulation loop initialized.")
         while True:
@@ -360,6 +494,9 @@ class RailWellState:
                 
                 divisions_list = ["DLI", "PRYJ", "BCT", "HWH", "MAS", "UMB", "LKO", "KOTA", "BSP", "SDAH"]
                 for div in divisions_list:
+                    if self.demo_active and div == "DLI":
+                        continue
+
                     # 1. Shuffle maintenance blocks but retain identities
                     if div in self.maintenance_blocks and len(self.maintenance_blocks[div]) > 1:
                         random.shuffle(self.maintenance_blocks[div])
@@ -379,10 +516,6 @@ class RailWellState:
                     # 3. Shuffle conflicts and alerts
                     if div in self.conflicts and len(self.conflicts[div]) > 1:
                         random.shuffle(self.conflicts[div])
-                        for cf in self.conflicts[div]:
-                            if not cf["resolved"] and random.random() < 0.2:
-                                delay = random.randint(12, 38)
-                                cf["description"] = f"Critical headway overlap on section. Expected train delay: +{delay}m."
 
                     # 4. Shuffle notifications
                     if div in self.notifications and len(self.notifications[div]) > 1:
@@ -436,6 +569,8 @@ async def get_telemetry(division_id: str = "DLI"):
         "conflicts": db_state.conflicts.get(division_id, []),
         "notifications": db_state.notifications.get(division_id, []),
         "auditLogs": db_state.audit_logs,
+        "kpiSummary": db_state.compute_kpi_summary(division_id),
+        "demoActive": db_state.demo_active and division_id == "DLI",
         "sdgMetrics": {
             "wear_index": round(db_state.sdg_9_wear_index, 3),
             "speed_capacity": db_state.sdg_9_speed_capacity,
@@ -444,11 +579,39 @@ async def get_telemetry(division_id: str = "DLI"):
         }
     }
 
+@app.post("/api/load-demo")
+async def load_demo_scenario():
+    """Load the deterministic Golden Demo scenario (6 sections, 4 trains, 2 blocks, 3 seeded conflicts)."""
+    try:
+        return db_state.load_golden_demo()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+@app.get("/api/demo-scenario")
+async def get_demo_scenario():
+    """Inspect raw demo_scenario.json fixture."""
+    demo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo_scenario.json")
+    if not os.path.exists(demo_path):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="demo_scenario.json not found.")
+    with open(demo_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
 @app.post("/api/telemetry/shuffle")
 async def shuffle_telemetry(payload: dict = None):
     """Dynamically shuffles and updates real-time telemetry values for a division to simulate live IR dispatch feed."""
     division_id = (payload or {}).get("division_id", "DLI")
     
+    if db_state.demo_active and division_id == "DLI":
+        return {
+            "status": "demo_locked",
+            "division_id": division_id,
+            "scheduleCards": db_state.schedule_cards.get(division_id, []),
+            "maintenanceBlocks": db_state.maintenance_blocks.get(division_id, []),
+            "conflicts": db_state.conflicts.get(division_id, []),
+            "notifications": db_state.notifications.get(division_id, []),
+            "kpiSummary": db_state.compute_kpi_summary(division_id),
+        }
+
     cards = db_state.schedule_cards.get(division_id, [])
     if cards and len(cards) > 1:
         random.shuffle(cards)
@@ -475,7 +638,8 @@ async def shuffle_telemetry(payload: dict = None):
         "scheduleCards": cards,
         "maintenanceBlocks": blocks,
         "conflicts": conflicts,
-        "notifications": notifications
+        "notifications": notifications,
+        "kpiSummary": db_state.compute_kpi_summary(division_id),
     }
 
 
@@ -650,6 +814,61 @@ async def autonomic_heal(req: AutonomicHealRequest):
     except Exception as e:
         logger.warning(f"NetworkX detour lookup bypassed: {e}")
 
+    is_demo_conflict = str(target_conflict.get("id", "")).startswith("CONF-DEMO-")
+    if is_demo_conflict:
+        blk_id = target_conflict.get("block_id") or target_conflict.get("blockId")
+        unresolved_for_blk = [
+            c for c in db_state.conflicts.get(target_div, [])
+            if not c.get("resolved", False) and (c.get("block_id") == blk_id or c.get("blockId") == blk_id)
+        ]
+        updated_block = None
+        for b in db_state.maintenance_blocks.get(target_div, []):
+            if b.get("id") == blk_id:
+                if blk_id == "BLK-DEMO-01":
+                    b["startTime"] = "13:10"
+                    b["endTime"] = "14:40"
+                    b["riskDescription"] = "De-conflicted: Shifted to 13:10-14:40 IST; BOXN-408 held 12m in KRJ Loop Line 2."
+                elif blk_id == "BLK-DEMO-02":
+                    b["startTime"] = "11:45"
+                    b["endTime"] = "13:15"
+                    b["riskDescription"] = "De-conflicted: Delayed +15m to 11:45-13:15 IST to restore TSR safe headway."
+                if len(unresolved_for_blk) == 0:
+                    b["status"] = "SCHEDULED"
+                    b["riskLevel"] = "safe"
+                    b["coaSynced"] = True
+                else:
+                    b["riskLevel"] = "warning"
+                updated_block = b
+
+        card_id = "SCH-DEMO-01" if blk_id == "BLK-DEMO-01" else "SCH-DEMO-02"
+        for card in db_state.schedule_cards.get(target_div, []):
+            if card.get("id") == card_id and updated_block:
+                card["timeSlot"] = f"{updated_block['startTime']} - {updated_block['endTime']} IST"
+                if len(unresolved_for_blk) == 0:
+                    card["status"] = "Approved"
+                    card["headwayMargin"] = "18 mins safe headway restored (100% window preserved)"
+                    card["affectedTrain"] = f"Resolved: {target_conflict.get('recommended_fix', 'Safe window locked')}"
+                else:
+                    card["status"] = "Pending"
+                    card["headwayMargin"] = "Downstream cascading check pending"
+
+        db_state.audit_logs.insert(0, {
+            "id": f"LOG-SH-{uuid.uuid4().hex[:6].upper()}",
+            "timestamp": datetime.now().strftime("%H:%M:%S"),
+            "actionType": "CONFLICT_RESOLVED",
+            "description": f"Resolved {target_conflict.get('conflict_type', 'Conflict')} ({target_conflict['id']}): {target_conflict.get('recommended_fix', '')}",
+            "user": "AI De-Confliction Engine",
+            "section": target_conflict["location"]
+        })
+
+        return {
+            "success": True,
+            "alternative_route": alternative_route_description,
+            "healed_block": updated_block,
+            "updated_conflict": target_conflict,
+            "kpiSummary": db_state.compute_kpi_summary(target_div)
+        }
+
     # Add emergency/mitigated block slot instantly in-memory
     block_code = f"BLK-SH-{uuid.uuid4().hex[:4].upper()}"
     new_healed_block = {
@@ -715,7 +934,8 @@ async def autonomic_heal(req: AutonomicHealRequest):
         "success": True,
         "alternative_route": alternative_route_description,
         "healed_block": new_healed_block,
-        "updated_conflict": target_conflict
+        "updated_conflict": target_conflict,
+        "kpiSummary": db_state.compute_kpi_summary(target_div)
     }
 
 @app.get("/api/sdg-metrics")

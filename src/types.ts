@@ -82,17 +82,39 @@ export interface MaintenanceBlock {
   assignedCrew?: string;
 }
 
+export type ConflictType = 'Direct Overlap' | 'Headway Violation' | 'Cascading Delay';
+
 export interface ConflictAlert {
   id: string;
   severity: 'CRITICAL' | 'WARNING' | 'MODERATE';
+  conflict_type?: ConflictType;
   trainNumber: string;
   trainName: string;
   blockId: string;
+  block_id?: string;
+  involved_entities?: string[];
   location: string;
   timeWindow: string;
+  overlap_minutes?: number;
+  plain_english_reason?: string;
+  recommended_fix?: string;
+  delay_impact_minutes?: number;
+  triggered_by_shift_of?: string | null;
   description: string;
   suggestedMitigation: string;
   resolved: boolean;
+}
+
+export interface KpiSnapshot {
+  total_conflicts: number;
+  total_train_delay_mins: number;
+  maintenance_window_preserved_pct: number;
+}
+
+export interface KpiSummary {
+  before: KpiSnapshot;
+  after: KpiSnapshot;
+  is_demo?: boolean;
 }
 
 export interface CoaAuditLog {

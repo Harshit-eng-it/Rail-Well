@@ -9,7 +9,8 @@ import {
   Plus,
   RefreshCw,
   Shuffle,
-  AlertOctagon
+  AlertOctagon,
+  FlaskConical
 } from 'lucide-react';
 import { DIVISIONS } from '../data/mockData';
 import { BackgroundSelector, BackgroundConfig } from './BackgroundSelector';
@@ -29,6 +30,8 @@ interface HeaderBarProps {
   onToggleAutoShuffle?: () => void;
   unresolvedConflictsCount?: number;
   onOpenConflictModal?: () => void;
+  onLoadGoldenDemo?: () => void;
+  isDemoMode?: boolean;
 }
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
@@ -45,7 +48,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   isAutoShuffling = true,
   onToggleAutoShuffle,
   unresolvedConflictsCount = 0,
-  onOpenConflictModal
+  onOpenConflictModal,
+  onLoadGoldenDemo,
+  isDemoMode = false
 }) => {
   const [istTime, setIstTime] = useState<string>('');
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
@@ -220,6 +225,24 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             onUpdateConfig={onUpdateBackground}
             onReset={onResetBackground}
           />
+
+          {/* One-Click Golden Demo Loader */}
+          {onLoadGoldenDemo && (
+            <button
+              id="btn-load-golden-demo"
+              type="button"
+              onClick={onLoadGoldenDemo}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-2xs transition active:scale-98 cursor-pointer border ${
+                isDemoMode
+                  ? 'bg-[#206960] text-white border-[#206960]'
+                  : 'bg-[#206960]/10 hover:bg-[#206960]/20 text-[#206960] border-[#206960]/30'
+              }`}
+              title="Load deterministic 6-section Golden Demo scenario (SEC-01 to SEC-06, 4 trains, 2 blocks, 3 seeded conflicts)"
+            >
+              <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+              <span>{isDemoMode ? 'Golden Demo Active' : 'Load Golden Demo'}</span>
+            </button>
+          )}
 
           {/* Request Block CTA Button */}
           <button

@@ -145,6 +145,21 @@ export const ConflictFeed: React.FC<ConflictFeedProps> = ({
                 const isResolved = alert.resolved;
                 const activeColor = '#741552'; // Pompadour
                 const resolvedColor = '#206960'; // Genoa
+                const conflictType = alert.conflict_type || (
+                  alert.severity === 'CRITICAL'
+                    ? 'Direct Overlap'
+                    : alert.severity === 'WARNING'
+                      ? 'Headway Violation'
+                      : 'Cascading Delay'
+                );
+                const blockRef = alert.block_id || alert.blockId;
+                const reasonText = alert.plain_english_reason || alert.description;
+                const fixText = alert.recommended_fix || alert.suggestedMitigation;
+                const overlapMins = alert.overlap_minutes;
+                const delayImpact = alert.delay_impact_minutes;
+                const entities = alert.involved_entities && alert.involved_entities.length > 0
+                  ? alert.involved_entities
+                  : [blockRef, `Train #${alert.trainNumber} (${alert.trainName})`];
 
                 return (
                   <motion.div
@@ -169,47 +184,73 @@ export const ConflictFeed: React.FC<ConflictFeedProps> = ({
                       style={{ backgroundColor: isResolved ? resolvedColor : activeColor }}
                     />
 
-                    {/* Top: Header & Badge */}
-                    <div className="flex items-start justify-between gap-2 pl-1.5">
-                      <div className="flex items-center gap-1.5">
+                    {/* Top: Conflict Type Badge, Block ID & Time Window */}
+                    <div className="flex items-start justify-between gap-2 pl-1.5 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span 
                           className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase font-mono text-white"
                           style={{ backgroundColor: isResolved ? resolvedColor : activeColor }}
                         >
-                          {isResolved ? 'Secured By AI' : 'Schedule Alert'}
+                          {isResolved ? `Resolved • ${conflictType}` : conflictType}
                         </span>
-                        <span className="text-xs font-bold text-[#0f172a]">
-                          Train #{alert.trainNumber} ({alert.trainName.split(' ')[0]})
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                          {blockRef}
                         </span>
+                        {typeof overlapMins === 'number' && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#dc2626]/10 text-[#dc2626] border border-[#dc2626]/20">
+                            {overlapMins}m overlap
+                          </span>
+                        )}
                       </div>
                       <span className="text-[11px] font-mono text-slate-500 font-semibold">
                         {alert.timeWindow}
                       </span>
                     </div>
 
-                    {/* Conflict Detail */}
+                    {/* Section & Involved Entities */}
+                    <div className="pl-1.5 space-y-1.5">
+                      <div className="text-xs font-bold text-[#0f172a]">
+                        {alert.location}
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {entities.map((entity, idx) => (
+                          <span
+                            key={idx}
+                            className="px-1.5 py-0.5 rounded bg-slate-50 text-slate-600 border border-slate-200 text-[10px] font-medium"
+                          >
+                            {entity}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Plain-English Reason */}
                     <p className="text-xs text-slate-700 leading-snug pl-1.5 font-normal">
-                      <strong className="text-[#0f172a]">{alert.location}:</strong> {alert.description}
+                      {reasonText}
                     </p>
 
-                    {/* Suggested AI Mitigation / Applied Plan */}
+                    {/* Recommended Resolution & Impact */}
                     <div 
                       className={`p-2.5 rounded-lg border space-y-1 ml-1.5 ${
                         isResolved ? 'bg-emerald-50/10 border-[#206960]/20' : 'bg-[#EDE8EB]/40 border-[#741552]/20'
                       }`}
                     >
-                      <div 
-                        className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider"
-                        style={{ color: isResolved ? resolvedColor : '#741552' }}
-                      >
-                        <Sparkles className="w-3 h-3" />
-                        {isResolved ? 'Mitigation Applied successfully' : 'AI Mitigation Plan'}
+                      <div className="flex items-center justify-between gap-2">
+                        <div 
+                          className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider"
+                          style={{ color: isResolved ? resolvedColor : '#741552' }}
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          {isResolved ? 'Resolution Applied' : 'Recommended Resolution'}
+                        </div>
+                        {typeof delayImpact === 'number' && (
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/80 border border-slate-200 text-slate-700">
+                            {isResolved ? `Saved ~${delayImpact}m delay` : `Delay risk: +${delayImpact}m`}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] text-slate-700 leading-relaxed font-normal">
-                        {isResolved 
-                          ? `Safe headway margin of 16 mins secured. Dispatch coordinates synchronized with COA Central Node.`
-                          : alert.suggestedMitigation
-                        }
+                        {fixText}
                       </p>
                     </div>
 
@@ -237,7 +278,7 @@ export const ConflictFeed: React.FC<ConflictFeedProps> = ({
                           style={{ backgroundColor: activeColor }}
                         >
                           <Sparkles className="w-3 h-3 text-white" />
-                          <span>Auto-Mitigate via AI</span>
+                          <span>Apply Fix</span>
                         </button>
                       )}
                     </div>

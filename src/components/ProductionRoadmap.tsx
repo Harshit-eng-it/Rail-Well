@@ -29,7 +29,6 @@ export const ProductionRoadmap: React.FC<ProductionRoadmapProps> = ({ isDark }) 
   return (
     <div id="view-production-roadmap" className="space-y-6">
       
-      {/* 0. Top Hero Block / Overview Card */}
       <div className={`p-5 ${cardBg} rounded-xl border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4`}>
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#206960]/10 text-[#206960] flex items-center justify-center shrink-0 border border-[#206960]/20">
@@ -51,7 +50,6 @@ export const ProductionRoadmap: React.FC<ProductionRoadmapProps> = ({ isDark }) 
         </div>
       </div>
 
-      {/* 1. Comparison Table: Prototype vs Production Target */}
       <div className={`${cardBg} rounded-xl border shadow-xs overflow-hidden`}>
         <div className="p-4 border-b border-[#DCE1DB] dark:border-slate-800 bg-[#f8fafc] dark:bg-slate-900/50">
           <h3 className={`text-xs font-black uppercase tracking-wider ${textPrimary} flex items-center gap-2`}>
@@ -118,7 +116,6 @@ export const ProductionRoadmap: React.FC<ProductionRoadmapProps> = ({ isDark }) 
         </div>
       </div>
 
-      {/* 2. DARC Pipeline Diagram (Data, Asset, Resources, Constraints) */}
       <div className={`${cardBg} rounded-xl border p-5 shadow-xs`}>
         <div className="pb-3 border-b border-[#DCE1DB] dark:border-slate-800 mb-5">
           <h3 className={`text-xs font-black uppercase tracking-wider ${textPrimary} flex items-center gap-2`}>
@@ -130,7 +127,6 @@ export const ProductionRoadmap: React.FC<ProductionRoadmapProps> = ({ isDark }) 
           </p>
         </div>
 
-        {/* 4 Inputs (D-A-R-C) */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700 text-center">
             <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto flex items-center justify-center font-black text-slate-800 dark:text-white text-xs mb-2">
@@ -165,12 +161,10 @@ export const ProductionRoadmap: React.FC<ProductionRoadmapProps> = ({ isDark }) 
           </div>
         </div>
 
-        {/* Arrow to Next Blocks */}
         <div className="flex justify-center my-4">
           <ArrowRight className="w-5 h-5 text-[#206960] rotate-90 md:rotate-0" />
         </div>
 
-        {/* Middle Stage: AI & Optimization Blocks */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="p-4 bg-emerald-50/50 dark:bg-emerald-950/10 rounded-xl border border-emerald-200/60 dark:border-emerald-800/40 text-center">
             <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 flex items-center justify-center mx-auto mb-2">
@@ -197,18 +191,15 @@ export const ProductionRoadmap: React.FC<ProductionRoadmapProps> = ({ isDark }) 
           </div>
         </div>
 
-        {/* Arrow to Dashboard */}
         <div className="flex justify-center my-4">
           <ArrowRight className="w-5 h-5 text-[#206960] rotate-90 md:rotate-0" />
         </div>
 
-        {/* Output Block */}
         <div className="p-3 bg-[#f8fafc] dark:bg-slate-900/40 rounded-xl border border-[#DCE1DB] dark:border-slate-800 text-center font-bold text-xs text-slate-700 dark:text-slate-200">
           🎯 Real-Time Operational Planner Dashboard &amp; Division Dispatch Terminal
         </div>
       </div>
 
-      {/* 3. Horizontal Stepper for Pilot Rollout */}
       <div className={`${cardBg} rounded-xl border p-5 shadow-xs`}>
         <div className="pb-3 border-b border-[#DCE1DB] dark:border-slate-800 mb-5">
           <h3 className={`text-xs font-black uppercase tracking-wider ${textPrimary} flex items-center gap-2`}>
@@ -219,7 +210,6 @@ export const ProductionRoadmap: React.FC<ProductionRoadmapProps> = ({ isDark }) 
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
           
-          {/* Phase 1 */}
           <div className="relative space-y-2">
             <div className="flex items-center gap-2.5">
               <div className="w-6 h-6 rounded-full bg-[#206960] text-white flex items-center justify-center font-bold text-xs">
@@ -232,7 +222,6 @@ export const ProductionRoadmap: React.FC<ProductionRoadmapProps> = ({ isDark }) 
             </p>
           </div>
 
-          {/* Phase 2 */}
           <div className="relative space-y-2">
             <div className="flex items-center gap-2.5">
               <div className="w-6 h-6 rounded-full bg-[#206960] text-white flex items-center justify-center font-bold text-xs">
@@ -245,7 +234,6 @@ export const ProductionRoadmap: React.FC<ProductionRoadmapProps> = ({ isDark }) 
             </p>
           </div>
 
-          {/* Phase 3 */}
           <div className="relative space-y-2">
             <div className="flex items-center gap-2.5">
               <div className="w-6 h-6 rounded-full bg-[#206960] text-white flex items-center justify-center font-bold text-xs">
@@ -261,7 +249,6 @@ export const ProductionRoadmap: React.FC<ProductionRoadmapProps> = ({ isDark }) 
         </div>
       </div>
 
-      {/* 4. Strict Safety Principle Callout Box */}
       <div className="p-4 rounded-xl border-2 border-[#741552]/40 bg-[#741552]/2 dark:bg-[#741552]/5 text-xs">
         <div className="flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-[#741552] shrink-0 mt-0.5" />

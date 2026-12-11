@@ -37,11 +37,13 @@ import { CompletedWorkAuthorizations } from './components/CompletedWorkAuthoriza
 import { ProductionRoadmap } from './components/ProductionRoadmap';
 import { UpcomingBlockDeadlineBanner } from './components/UpcomingBlockDeadlineBanner';
 import { ConflictRadarWidget } from './components/ConflictRadarWidget';
+import { KpiComparisonBar } from './components/KpiComparisonBar';
 import { jsPDF } from 'jspdf';
 import { BackgroundConfig, PRESET_BACKGROUNDS } from './components/BackgroundSelector';
 import { TerminalConsole } from './components/TerminalConsole';
 import { DIVISION_DATASETS, shuffleArray } from './data/divisionData';
 import { DIVISION_NETWORKS } from './data/networkMapData';
+import demoScenarioJson from '../demo_scenario.json';
 import { 
   SCHEDULE_CARDS, 
   INITIAL_MAINTENANCE_BLOCKS, 
@@ -55,7 +57,8 @@ import {
   MaintenanceBlock, 
   ConflictAlert, 
   SystemNotification, 
-  CoaAuditLog 
+  CoaAuditLog,
+  KpiSummary
 } from './types';
 
 const DEFAULT_BG_CONFIG: BackgroundConfig = {
@@ -106,8 +109,73 @@ export default function App() {
   const [autoShuffle, setAutoShuffle] = useState<boolean>(true);
   const [shuffleCounter, setShuffleCounter] = useState<number>(0);
 
+  // Golden Demo & Before vs. After KPI Summary state
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
+  const [kpiSummary, setKpiSummary] = useState<KpiSummary>({
+    before: { total_conflicts: 3, total_train_delay_mins: 74, maintenance_window_preserved_pct: 50 },
+    after: { total_conflicts: 3, total_train_delay_mins: 74, maintenance_window_preserved_pct: 50 },
+    is_demo: false
+  });
+  const skipNextDivisionFetchRef = React.useRef<boolean>(false);
+
+  const computeClientKpiSummary = useCallback((
+    currentConflicts: ConflictAlert[],
+    currentBlocks: MaintenanceBlock[],
+    demoActiveFlag: boolean
+  ): KpiSummary => {
+    const unresolved = currentConflicts.filter(c => !c.resolved);
+    const resolvedCount = currentConflicts.length - unresolved.length;
+
+    if (demoActiveFlag) {
+      const demoBefore = demoScenarioJson.kpis.before;
+      if (unresolved.length === 0) {
+        return {
+          before: demoBefore,
+          after: demoScenarioJson.kpis.after,
+          is_demo: true
+        };
+      }
+      const remainingDelay = unresolved.reduce((sum, c) => sum + (c.delay_impact_minutes ?? 15), 0);
+      const preservedPct = Math.min(100, Math.round(50 + (resolvedCount / Math.max(1, currentConflicts.length)) * 50));
+      return {
+        before: demoBefore,
+        after: {
+          total_conflicts: unresolved.length,
+          total_train_delay_mins: remainingDelay + resolvedCount * 4,
+          maintenance_window_preserved_pct: preservedPct
+        },
+        is_demo: true
+      };
+    }
+
+    const totalBlocks = Math.max(1, currentBlocks.length);
+    const beforeDelay = currentConflicts.reduce((sum, c) => sum + (c.delay_impact_minutes ?? 20), 0);
+    const afterDelay = unresolved.reduce((sum, c) => sum + (c.delay_impact_minutes ?? 20), 0) + resolvedCount * 3;
+    const conflictedBefore = new Set(currentConflicts.map(c => c.block_id || c.blockId)).size;
+    const conflictedAfter = new Set(unresolved.map(c => c.block_id || c.blockId)).size;
+
+    return {
+      before: {
+        total_conflicts: currentConflicts.length,
+        total_train_delay_mins: beforeDelay,
+        maintenance_window_preserved_pct: Math.max(35, Math.round(((totalBlocks - conflictedBefore) / totalBlocks) * 100))
+      },
+      after: {
+        total_conflicts: unresolved.length,
+        total_train_delay_mins: afterDelay,
+        maintenance_window_preserved_pct: Math.min(100, Math.round(((totalBlocks - conflictedAfter) / totalBlocks) * 100))
+      },
+      is_demo: false
+    };
+  }, []);
+
   // 1. Swap ALL datasets completely when selectedDivisionId changes (using FastAPI backend telemetry with immediate fallback)
   useEffect(() => {
+    if (skipNextDivisionFetchRef.current) {
+      skipNextDivisionFetchRef.current = false;
+      return;
+    }
+
     fetch(`/api/telemetry?division_id=${selectedDivisionId}`)
       .then((res) => res.json())
       .then((data) => {
@@ -125,11 +193,18 @@ export default function App() {
           : (DIVISION_DATASETS[selectedDivisionId] || DIVISION_DATASETS['DLI']).notifications;
         const rawAuditLogs = data.auditLogs || (DIVISION_DATASETS[selectedDivisionId] || DIVISION_DATASETS['DLI']).auditLogs;
 
+        const activeDemo = Boolean(data.demoActive);
+        setIsDemoMode(activeDemo);
         setScheduleCards(rawCards);
         setMaintenanceBlocks(rawBlocks);
         setConflicts(rawConflicts);
         setNotifications(rawNotifications);
         setAuditLogs(rawAuditLogs);
+        if (data.kpiSummary) {
+          setKpiSummary(data.kpiSummary);
+        } else {
+          setKpiSummary(computeClientKpiSummary(rawConflicts, rawBlocks, activeDemo));
+        }
         if (data.sdgMetrics) {
           setSdgMetrics(data.sdgMetrics);
         }
@@ -144,6 +219,7 @@ export default function App() {
       })
       .catch((err) => {
         console.warn("Using local dataset for division:", selectedDivisionId, err);
+        setIsDemoMode(false);
         const dataset = DIVISION_DATASETS[selectedDivisionId] || DIVISION_DATASETS['DLI'];
         if (dataset) {
           setScheduleCards(dataset.scheduleCards);
@@ -151,10 +227,11 @@ export default function App() {
           setConflicts([...dataset.conflicts]);
           setNotifications(dataset.notifications);
           setAuditLogs(dataset.auditLogs);
+          setKpiSummary(computeClientKpiSummary(dataset.conflicts, dataset.maintenanceBlocks, false));
         }
         setShuffleCounter(prev => prev + 1);
       });
-  }, [selectedDivisionId]);
+  }, [selectedDivisionId, computeClientKpiSummary]);
 
   // Dynamic telemetry shuffler function for scheduled windows, AI blocks, conflict alerts, and network physics
   const triggerLiveTelemetryShuffle = useCallback(() => {
@@ -215,9 +292,9 @@ export default function App() {
       });
   }, [selectedDivisionId]);
 
-  // Periodic automatic shuffling & live telemetry polling every 50 seconds (frozen during conflict or request block modal)
+  // Periodic automatic shuffling & live telemetry polling every 50 seconds (frozen during demo mode, conflict, or request modal)
   useEffect(() => {
-    if (!autoShuffle || isConflictModalOpen || isRequestModalOpen) return;
+    if (isDemoMode || !autoShuffle || isConflictModalOpen || isRequestModalOpen) return;
     
     const pollAllLiveTelemetry = () => {
       triggerLiveTelemetryShuffle();
@@ -226,11 +303,11 @@ export default function App() {
     pollAllLiveTelemetry();
     const timer = setInterval(pollAllLiveTelemetry, 50000); // 50 seconds
     return () => clearInterval(timer);
-  }, [autoShuffle, isConflictModalOpen, isRequestModalOpen, triggerLiveTelemetryShuffle]);
+  }, [isDemoMode, autoShuffle, isConflictModalOpen, isRequestModalOpen, triggerLiveTelemetryShuffle]);
 
-  // 2. Autonomic Self-Healing Protocol Daemon (frozen during conflict or request block modal)
+  // 2. Autonomic Self-Healing Protocol Daemon (paused in deterministic Golden Demo mode or during modals)
   useEffect(() => {
-    if (!healerActive || isConflictModalOpen || isRequestModalOpen) return;
+    if (isDemoMode || !healerActive || isConflictModalOpen || isRequestModalOpen) return;
 
     // Find the first unresolved conflict in the feed
     const unresolved = conflicts.find((c) => !c.resolved);
@@ -795,14 +872,71 @@ export default function App() {
     );
   };
 
-  // 3. Auto-Mitigate Conflict via AI
+  // 3. Auto-Mitigate Conflict via AI (syncs with FastAPI /api/autonomic/heal and updates KPI Bar)
   const handleResolveConflict = (conflictId: string) => {
     const target = conflicts.find((c) => c.id === conflictId);
     if (!target) return;
 
-    setConflicts((prev) =>
-      prev.map((c) => (c.id === conflictId ? { ...c, resolved: true } : c))
+    const updatedConflicts = conflicts.map((c) =>
+      c.id === conflictId ? { ...c, resolved: true } : c
     );
+    setConflicts(updatedConflicts);
+
+    const blockRef = target.block_id || target.blockId;
+    const remainingForBlock = updatedConflicts.filter(
+      (c) => !c.resolved && (c.block_id === blockRef || c.blockId === blockRef)
+    );
+
+    const updatedBlocks = maintenanceBlocks.map((b) => {
+      if (b.id === blockRef) {
+        const nextStart = blockRef === 'BLK-DEMO-01' ? '13:10' : blockRef === 'BLK-DEMO-02' ? '11:45' : b.startTime;
+        const nextEnd = blockRef === 'BLK-DEMO-01' ? '14:40' : blockRef === 'BLK-DEMO-02' ? '13:15' : b.endTime;
+        return {
+          ...b,
+          startTime: nextStart,
+          endTime: nextEnd,
+          status: remainingForBlock.length === 0 ? ('SCHEDULED' as const) : b.status,
+          riskLevel: remainingForBlock.length === 0 ? ('safe' as const) : ('warning' as const),
+          coaSynced: remainingForBlock.length === 0 ? true : b.coaSynced,
+          riskDescription: target.recommended_fix || target.suggestedMitigation
+        };
+      }
+      return b;
+    });
+    setMaintenanceBlocks(updatedBlocks);
+
+    setScheduleCards((prev) =>
+      prev.map((card) => {
+        const matchesDemo = (blockRef === 'BLK-DEMO-01' && card.id === 'SCH-DEMO-01') ||
+          (blockRef === 'BLK-DEMO-02' && card.id === 'SCH-DEMO-02');
+        if (matchesDemo) {
+          const nextSlot = blockRef === 'BLK-DEMO-01' ? '13:10 - 14:40 IST' : '11:45 - 13:15 IST';
+          return {
+            ...card,
+            timeSlot: nextSlot,
+            status: remainingForBlock.length === 0 ? ('Approved' as const) : ('Pending' as const),
+            headwayMargin: remainingForBlock.length === 0 ? '18 mins safe headway restored (100% preserved)' : 'Downstream cascading check pending',
+            affectedTrain: target.recommended_fix || card.affectedTrain
+          };
+        }
+        return card;
+      })
+    );
+
+    setKpiSummary(computeClientKpiSummary(updatedConflicts, updatedBlocks, isDemoMode));
+
+    fetch('/api/autonomic/heal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ conflict_id: conflictId })
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((resData) => {
+        if (resData?.kpiSummary) {
+          setKpiSummary(resData.kpiSummary);
+        }
+      })
+      .catch(() => {});
 
     // Add AI event notification
     const now = new Date();
@@ -811,9 +945,9 @@ export default function App() {
     const newNotif: SystemNotification = {
       id: `NOTIF-AI-${Date.now()}`,
       type: 'AI_EVENT',
-      title: `Conflict Resolved: Train #${target.trainNumber}`,
+      title: `Resolved ${target.conflict_type || 'Conflict'}: ${target.id}`,
       timestamp: timeStr,
-      description: `AI neural slot adjustment applied for ${target.trainName}. Safe headway buffer of 16 minutes restored without passenger speed drops.`,
+      description: target.recommended_fix || `Resolution applied for ${target.trainName}. Safe headway restored.`,
       section: target.location,
       trainNumber: target.trainNumber,
       resolved: true
@@ -823,10 +957,157 @@ export default function App() {
 
     showToast(
       'info',
-      'AI Neural Mitigation Applied',
-      `Conflict for ${target.trainName} resolved with dynamic headway buffer.`
+      `${target.conflict_type || 'Conflict'} Resolved`,
+      target.recommended_fix || `Conflict for ${target.trainName} resolved.`
     );
   };
+
+  // 3.5 One-Click Golden Demo Loader (/api/load-demo with deterministic JSON fallback)
+  const handleLoadGoldenDemo = useCallback(async () => {
+    const applyDemoPayload = (
+      cards: ScheduleCardItem[],
+      blocks: MaintenanceBlock[],
+      seededConflicts: ConflictAlert[],
+      demoNotifs: SystemNotification[],
+      demoLogs?: CoaAuditLog[],
+      summary?: KpiSummary
+    ) => {
+      if (selectedDivisionId !== 'DLI') {
+        skipNextDivisionFetchRef.current = true;
+        setSelectedDivisionId('DLI');
+      }
+      setIsDemoMode(true);
+      setActiveTab('dashboard');
+      setScheduleCards(cards);
+      setMaintenanceBlocks(blocks);
+      setConflicts(seededConflicts);
+      setNotifications(demoNotifs);
+      if (demoLogs) setAuditLogs(demoLogs);
+      setKpiSummary(
+        summary || {
+          before: demoScenarioJson.kpis.before,
+          after: demoScenarioJson.kpis.before,
+          is_demo: true
+        }
+      );
+      setShuffleCounter((prev) => prev + 1);
+
+      if ((window as any).appendTerminalLog) {
+        (window as any).appendTerminalLog('SYSTEM', '[GOLDEN DEMO] Loaded deterministic 6-section corridor (SEC-01 to SEC-06, bottleneck SEC-04).');
+        (window as any).appendTerminalLog('WARN', '[GOLDEN DEMO] 3 deliberate conflicts seeded: Direct Overlap, Headway Violation, Cascading Delay.');
+      }
+
+      showToast(
+        'info',
+        'Golden Demo Loaded',
+        '6 sections (SEC-01 to SEC-06), 4 trains, 2 maintenance blocks, and 3 seeded conflicts ready.'
+      );
+    };
+
+    try {
+      const res = await fetch('/api/load-demo', { method: 'POST' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      applyDemoPayload(
+        data.scheduleCards || [],
+        data.maintenanceBlocks || [],
+        data.conflicts || [],
+        data.notifications || [],
+        data.auditLogs,
+        data.kpiSummary
+      );
+    } catch {
+      const fallbackBlocks = demoScenarioJson.maintenance_blocks as unknown as MaintenanceBlock[];
+      const fallbackCards = demoScenarioJson.schedule_cards as unknown as ScheduleCardItem[];
+      const fallbackConflicts = demoScenarioJson.seeded_conflicts as unknown as ConflictAlert[];
+      const fallbackNotifs: SystemNotification[] = [
+        {
+          id: 'NOTIF-DEMO-01',
+          type: 'ALERT',
+          title: 'Golden Demo Loaded: 3 Conflicts Seeded (SEC-01 to SEC-06)',
+          timestamp: '10:15 IST',
+          description: 'Direct Overlap on SEC-04 bottleneck (#12302 Rajdhani), Headway Violation on SEC-03 TSR (#14164), and Cascading Delay (#BOXN-408).',
+          section: 'DER - KRJ (SEC-04)',
+          trainNumber: '12302',
+          actionable: true,
+          resolved: false
+        }
+      ];
+      applyDemoPayload(fallbackCards, fallbackBlocks, fallbackConflicts, fallbackNotifs);
+    }
+  }, [selectedDivisionId]);
+
+  const handleResolveAllDemoConflicts = useCallback(() => {
+    const updatedConflicts = conflicts.map((c) => ({ ...c, resolved: true }));
+    const updatedBlocks = maintenanceBlocks.map((b) => {
+      if (b.id === 'BLK-DEMO-01') {
+        return {
+          ...b,
+          startTime: '13:10',
+          endTime: '14:40',
+          status: 'SCHEDULED' as const,
+          riskLevel: 'safe' as const,
+          coaSynced: true,
+          riskDescription: 'De-conflicted: Shifted to 13:10-14:40 IST; BOXN-408 held 12m in KRJ Loop Line 2.'
+        };
+      }
+      if (b.id === 'BLK-DEMO-02') {
+        return {
+          ...b,
+          startTime: '11:45',
+          endTime: '13:15',
+          status: 'SCHEDULED' as const,
+          riskLevel: 'safe' as const,
+          coaSynced: true,
+          riskDescription: 'De-conflicted: Delayed +15m to 11:45-13:15 IST to restore TSR safe headway.'
+        };
+      }
+      return b;
+    });
+
+    setConflicts(updatedConflicts);
+    setMaintenanceBlocks(updatedBlocks);
+    setScheduleCards((prev) =>
+      prev.map((card) => {
+        if (card.id === 'SCH-DEMO-01') {
+          return {
+            ...card,
+            timeSlot: '13:10 - 14:40 IST',
+            status: 'Approved' as const,
+            headwayMargin: '18 mins safe headway restored (100% preserved)',
+            affectedTrain: 'Resolved: Freight BOXN-408 held 12m in KRJ Loop Line 2'
+          };
+        }
+        if (card.id === 'SCH-DEMO-02') {
+          return {
+            ...card,
+            timeSlot: '11:45 - 13:15 IST',
+            status: 'Approved' as const,
+            headwayMargin: '15+ mins TSR safe headway restored',
+            affectedTrain: 'Resolved: #14164 Sangam Passenger cleared safely'
+          };
+        }
+        return card;
+      })
+    );
+    setKpiSummary(computeClientKpiSummary(updatedConflicts, updatedBlocks, isDemoMode));
+
+    updatedConflicts.forEach((c) => {
+      if (conflicts.some((orig) => orig.id === c.id && !orig.resolved)) {
+        fetch('/api/autonomic/heal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ conflict_id: c.id })
+        }).catch(() => {});
+      }
+    });
+
+    showToast(
+      'success',
+      'All Golden Demo Conflicts Resolved',
+      'Total conflicts reduced to 0, train delay cut from 74m to 12m, 100% maintenance windows preserved.'
+    );
+  }, [conflicts, maintenanceBlocks, isDemoMode, computeClientKpiSummary]);
 
   // Inspect Card trigger
   const handleInspectCard = (card: ScheduleCardItem) => {
@@ -1523,6 +1804,8 @@ export default function App() {
         onToggleAutoShuffle={() => setAutoShuffle(!autoShuffle)}
         unresolvedConflictsCount={conflicts.filter(c => !c.resolved).length}
         onOpenConflictModal={() => setIsConflictModalOpen(true)}
+        onLoadGoldenDemo={handleLoadGoldenDemo}
+        isDemoMode={isDemoMode}
       />
 
       {/* 1.1 Proactive Upcoming Block Deadline (<30m) & Overlap Prevention Banner */}
@@ -1594,6 +1877,15 @@ export default function App() {
                   />
                 );
               })()}
+
+              {/* Before vs. After KPI Comparison Summary Bar */}
+              <KpiComparisonBar
+                kpiSummary={kpiSummary}
+                isDemoMode={isDemoMode}
+                isDark={backgroundConfig.isDark}
+                onResolveAllDemo={handleResolveAllDemoConflicts}
+                onReloadDemo={handleLoadGoldenDemo}
+              />
 
               {/* Emergency Train Conflict Intervention Banner (Prompts pop screen and halts work) */}
               {conflicts.some(c => !c.resolved) && (

@@ -1,0 +1,300 @@
+{
+  "scenario_id": "GOLDEN-DEMO-V1",
+  "name": "6-Section Corridor De-Confliction Benchmark",
+  "description": "Deterministic 6-section corridor featuring a single-line bottleneck (SEC-04), TSR zone (SEC-03), 4 mixed-priority trains, 2 maintenance blocks, and 3 seeded conflicts.",
+  "division_id": "DLI",
+  "min_headway_minutes": 15,
+  "sections": [
+    {
+      "section_id": "SEC-01",
+      "from_station": "NDLS",
+      "to_station": "SBB",
+      "start_km": 0,
+      "end_km": 12,
+      "tracks": ["UP Main Line", "DN Main Line"],
+      "is_single_line_bottleneck": false,
+      "max_speed_kmh": 130,
+      "speed_restricted_kmh": null
+    },
+    {
+      "section_id": "SEC-02",
+      "from_station": "SBB",
+      "to_station": "GZB",
+      "start_km": 12,
+      "end_km": 25,
+      "tracks": ["UP Main Line", "DN Main Line"],
+      "is_single_line_bottleneck": false,
+      "max_speed_kmh": 130,
+      "speed_restricted_kmh": null
+    },
+    {
+      "section_id": "SEC-03",
+      "from_station": "GZB",
+      "to_station": "DER",
+      "start_km": 25,
+      "end_km": 48,
+      "tracks": ["UP Main Line", "DN Main Line"],
+      "is_single_line_bottleneck": false,
+      "max_speed_kmh": 130,
+      "speed_restricted_kmh": 60
+    },
+    {
+      "section_id": "SEC-04",
+      "from_station": "DER",
+      "to_station": "KRJ",
+      "start_km": 48,
+      "end_km": 72,
+      "tracks": ["Single Line Bridge Bottleneck"],
+      "is_single_line_bottleneck": true,
+      "max_speed_kmh": 90,
+      "speed_restricted_kmh": 45
+    },
+    {
+      "section_id": "SEC-05",
+      "from_station": "KRJ",
+      "to_station": "ALJN",
+      "start_km": 72,
+      "end_km": 102,
+      "tracks": ["UP Main Line", "DN Main Line", "Loop Line 2"],
+      "is_single_line_bottleneck": false,
+      "max_speed_kmh": 130,
+      "speed_restricted_kmh": null
+    },
+    {
+      "section_id": "SEC-06",
+      "from_station": "ALJN",
+      "to_station": "TDL",
+      "start_km": 102,
+      "end_km": 126,
+      "tracks": ["UP Main Line", "DN Main Line"],
+      "is_single_line_bottleneck": false,
+      "max_speed_kmh": 130,
+      "speed_restricted_kmh": null
+    }
+  ],
+  "trains": [
+    {
+      "train_id": "TRN-12302",
+      "train_number": "12302",
+      "name": "Howrah Rajdhani Express",
+      "category": "express",
+      "priority": 1,
+      "direction": "DOWN",
+      "speed_kmh": 130,
+      "route_windows": [
+        { "section_id": "SEC-01", "track": "DN Main Line", "entry": "09:40", "exit": "09:50" },
+        { "section_id": "SEC-02", "track": "DN Main Line", "entry": "09:50", "exit": "10:02" },
+        { "section_id": "SEC-03", "track": "DN Main Line", "entry": "10:02", "exit": "10:25" },
+        { "section_id": "SEC-04", "track": "Single Line Bridge Bottleneck", "entry": "10:25", "exit": "10:55" },
+        { "section_id": "SEC-05", "track": "DN Main Line", "entry": "10:55", "exit": "11:15" },
+        { "section_id": "SEC-06", "track": "DN Main Line", "entry": "11:15", "exit": "11:32" }
+      ]
+    },
+    {
+      "train_id": "TRN-12004",
+      "train_number": "12004",
+      "name": "Lucknow Swarna Shatabdi",
+      "category": "express",
+      "priority": 1,
+      "direction": "UP",
+      "speed_kmh": 130,
+      "route_windows": [
+        { "section_id": "SEC-06", "track": "UP Main Line", "entry": "10:35", "exit": "10:50" },
+        { "section_id": "SEC-05", "track": "UP Main Line", "entry": "10:50", "exit": "11:10" },
+        { "section_id": "SEC-04", "track": "Single Line Bridge Bottleneck", "entry": "11:10", "exit": "11:35" },
+        { "section_id": "SEC-03", "track": "UP Main Line", "entry": "11:35", "exit": "11:55" }
+      ]
+    },
+    {
+      "train_id": "TRN-14164",
+      "train_number": "14164",
+      "name": "Sangam Passenger",
+      "category": "passenger",
+      "priority": 2,
+      "direction": "DOWN",
+      "speed_kmh": 85,
+      "route_windows": [
+        { "section_id": "SEC-03", "track": "DN Main Line", "entry": "11:10", "exit": "11:38" },
+        { "section_id": "SEC-04", "track": "Single Line Bridge Bottleneck", "entry": "11:38", "exit": "12:12" },
+        { "section_id": "SEC-05", "track": "DN Main Line", "entry": "12:12", "exit": "12:40" }
+      ]
+    },
+    {
+      "train_id": "TRN-FRT408",
+      "train_number": "BOXN-408",
+      "name": "DFC Coal Freight 408",
+      "category": "freight",
+      "priority": 3,
+      "direction": "DOWN",
+      "speed_kmh": 65,
+      "route_windows": [
+        { "section_id": "SEC-04", "track": "Single Line Bridge Bottleneck", "entry": "12:25", "exit": "13:05" },
+        { "section_id": "SEC-05", "track": "DN Main Line", "entry": "13:05", "exit": "13:45" },
+        { "section_id": "SEC-06", "track": "DN Main Line", "entry": "13:45", "exit": "14:20" }
+      ]
+    }
+  ],
+  "maintenance_blocks": [
+    {
+      "id": "BLK-DEMO-01",
+      "blockCode": "BLK-DEMO-01",
+      "division": "DLI",
+      "section_id": "SEC-04",
+      "sectionName": "DER → KRJ (SEC-04 Single-Line Bottleneck)",
+      "fromStationCode": "DER",
+      "toStationCode": "KRJ",
+      "startKm": 48,
+      "endKm": 72,
+      "trackId": "Loop Line 2",
+      "workCategory": "Bridge & Turnout Renewal",
+      "priorityScore": 96,
+      "startTime": "10:15",
+      "endTime": "11:45",
+      "durationMins": 90,
+      "status": "PENDING_APPROVAL",
+      "riskDescription": "Direct overlap with #12302 Howrah Rajdhani Express on single-line bridge bottleneck SEC-04.",
+      "riskLevel": "conflict",
+      "coaSynced": false,
+      "supervisorBadge": "SSE/Bridge/DER (IR-191)",
+      "equipmentAssigned": "140T Rail Crane & Jacking Unit"
+    },
+    {
+      "id": "BLK-DEMO-02",
+      "blockCode": "BLK-DEMO-02",
+      "division": "DLI",
+      "section_id": "SEC-03",
+      "sectionName": "GZB → DER (SEC-03 TSR 60 km/h Zone)",
+      "fromStationCode": "GZB",
+      "toStationCode": "DER",
+      "startKm": 25,
+      "endKm": 48,
+      "trackId": "DN Main Line",
+      "workCategory": "Track Maintenance & Tamping",
+      "priorityScore": 91,
+      "startTime": "11:30",
+      "endTime": "13:00",
+      "durationMins": 90,
+      "status": "PENDING_APPROVAL",
+      "riskDescription": "Minimum headway violation (8 mins vs 15 mins required) near TSR 60 km/h restricted zone.",
+      "riskLevel": "warning",
+      "coaSynced": false,
+      "supervisorBadge": "SSE/P-Way/GZB (IR-304)",
+      "equipmentAssigned": "CSM Tamping Machine #09-32"
+    }
+  ],
+  "schedule_cards": [
+    {
+      "id": "SCH-DEMO-01",
+      "sectionName": "DER - KRJ (SEC-04)",
+      "corridor": "SEC-04 Single-Line Bridge Bottleneck",
+      "timeSlot": "10:15 - 11:45 IST",
+      "trackId": "Single Line Bridge",
+      "status": "Conflict",
+      "workCategory": "Bridge & Turnout Renewal",
+      "affectedTrain": "Direct Clash: #12302 Howrah Rajdhani (+38m delay risk)",
+      "supervisor": "SSE/Bridge/DER (IR-191)",
+      "headwayMargin": "0 mins (Direct 30m overlap)",
+      "priorityScore": 96
+    },
+    {
+      "id": "SCH-DEMO-02",
+      "sectionName": "GZB - DER (SEC-03)",
+      "corridor": "SEC-03 TSR 60 km/h Restricted Zone",
+      "timeSlot": "11:30 - 13:00 IST",
+      "trackId": "DN Main Line",
+      "status": "Pending",
+      "workCategory": "Track Maintenance & Tamping",
+      "affectedTrain": "Headway Violation: #14164 Sangam Passenger (8m gap)",
+      "supervisor": "SSE/P-Way/GZB (IR-304)",
+      "headwayMargin": "8 mins (<15m minimum headway)",
+      "priorityScore": 91
+    }
+  ],
+  "seeded_conflicts": [
+    {
+      "id": "CONF-DEMO-01",
+      "severity": "CRITICAL",
+      "conflict_type": "Direct Overlap",
+      "block_id": "BLK-DEMO-01",
+      "blockId": "BLK-DEMO-01",
+      "trainNumber": "12302",
+      "trainName": "Howrah Rajdhani Express",
+      "involved_entities": [
+        "BLK-DEMO-01",
+        "Train #12302 (Howrah Rajdhani Express)",
+        "SEC-04 (Single-Line Bottleneck)"
+      ],
+      "location": "DER - KRJ (SEC-04 Single-Line Bottleneck)",
+      "timeWindow": "10:15 - 11:45 IST",
+      "overlap_minutes": 30,
+      "plain_english_reason": "Maintenance block BLK-DEMO-01 closes single-line bottleneck SEC-04 (10:15-11:45) directly across Rajdhani #12302's transit window (10:25-10:55).",
+      "recommended_fix": "Shift BLK-DEMO-01 to 13:10-14:40 IST after Swarna Shatabdi #12004 and Freight BOXN-408 clear SEC-04.",
+      "delay_impact_minutes": 38,
+      "description": "Maintenance block BLK-DEMO-01 closes single-line bottleneck SEC-04 (10:15-11:45) directly across Rajdhani #12302's transit window (10:25-10:55).",
+      "suggestedMitigation": "Shift BLK-DEMO-01 to 13:10-14:40 IST after Swarna Shatabdi #12004 and Freight BOXN-408 clear SEC-04.",
+      "triggered_by_shift_of": null,
+      "resolved": false
+    },
+    {
+      "id": "CONF-DEMO-02",
+      "severity": "WARNING",
+      "conflict_type": "Headway Violation",
+      "block_id": "BLK-DEMO-02",
+      "blockId": "BLK-DEMO-02",
+      "trainNumber": "14164",
+      "trainName": "Sangam Passenger",
+      "involved_entities": [
+        "BLK-DEMO-02",
+        "Train #14164 (Sangam Passenger)",
+        "SEC-03 (TSR 60 km/h)"
+      ],
+      "location": "GZB - DER (SEC-03 TSR 60 km/h Zone)",
+      "timeWindow": "11:30 - 13:00 IST",
+      "overlap_minutes": 8,
+      "plain_english_reason": "BLK-DEMO-02 begins at 11:30 on SEC-03 (TSR 60 km/h), leaving only an 8-min margin against Sangam Passenger #14164's 11:38 exit instead of the required 15-min headway.",
+      "recommended_fix": "Delay BLK-DEMO-02 start by +15 mins to 11:45-13:15 IST to restore full braking and TSR clearance.",
+      "delay_impact_minutes": 14,
+      "description": "BLK-DEMO-02 begins at 11:30 on SEC-03 (TSR 60 km/h), leaving only an 8-min margin against Sangam Passenger #14164's 11:38 exit instead of the required 15-min headway.",
+      "suggestedMitigation": "Delay BLK-DEMO-02 start by +15 mins to 11:45-13:15 IST to restore full braking and TSR clearance.",
+      "triggered_by_shift_of": null,
+      "resolved": false
+    },
+    {
+      "id": "CONF-DEMO-03",
+      "severity": "MODERATE",
+      "conflict_type": "Cascading Delay",
+      "block_id": "BLK-DEMO-01",
+      "blockId": "BLK-DEMO-01",
+      "trainNumber": "BOXN-408",
+      "trainName": "DFC Coal Freight 408",
+      "involved_entities": [
+        "BLK-DEMO-01",
+        "Train #BOXN-408 (DFC Coal Freight 408)",
+        "SEC-04",
+        "SEC-05"
+      ],
+      "location": "KRJ - ALJN (SEC-04 → SEC-05 Downstream)",
+      "timeWindow": "12:25 - 13:05 IST",
+      "overlap_minutes": 20,
+      "plain_english_reason": "Shifting BLK-DEMO-01 past Express #12302 and #12004 pushes possession into Freight BOXN-408's SEC-04 entry at 12:25, cascading a hold onto SEC-05.",
+      "recommended_fix": "Hold Freight BOXN-408 in KRJ Loop Line 2 for 12 mins and place BLK-DEMO-01 at 13:10-14:40 IST (100% block preserved).",
+      "delay_impact_minutes": 22,
+      "description": "Shifting BLK-DEMO-01 past Express #12302 and #12004 pushes possession into Freight BOXN-408's SEC-04 entry at 12:25, cascading a hold onto SEC-05.",
+      "suggestedMitigation": "Hold Freight BOXN-408 in KRJ Loop Line 2 for 12 mins and place BLK-DEMO-01 at 13:10-14:40 IST (100% block preserved).",
+      "triggered_by_shift_of": "CONF-DEMO-01",
+      "resolved": false
+    }
+  ],
+  "kpis": {
+    "before": {
+      "total_conflicts": 3,
+      "total_train_delay_mins": 74,
+      "maintenance_window_preserved_pct": 50
+    },
+    "after": {
+      "total_conflicts": 0,
+      "total_train_delay_mins": 12,
+      "maintenance_window_preserved_pct": 100
+    }
+  }
+}
